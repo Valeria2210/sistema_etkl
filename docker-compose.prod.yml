@@ -1,0 +1,50 @@
+name: elite-retail-hub-prod
+
+x-backend-common: &backend-common
+  build: ./backend
+  env_file: .env
+  environment:
+    SQLITE_PATH: /app/data/db.sqlite3
+  volumes:
+    - sqlite_data:/app/data
+  restart: unless-stopped
+
+services:
+  backend:
+    <<: *backend-common
+    container_name: erh-backend-prod
+    environment:
+      SQLITE_PATH: /app/data/db.sqlite3
+      RUN_MIGRATIONS: "1"
+    command: ["gunicorn", "config.wsgi:application", "--bind", "0.0.0.0:8000", "--workers", "3", "--timeout", "120"]
+    expose:
+      - "8000"
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://localhost:8000/api/health/')"]
+      interval: 10s
+      timeout: 5s
+      retries: 10
+      start_period: 30s
+
+  worker:
+    <<: *backend-common
+    container_name: erh-worker-prod
+    command: ["python", "manage.py", "qcluster"]
+    depends_on:
+      backend:
+        condition: service_healthy
+
+  web:
+    build:
+      context: ./frontend
+      dockerfile: Dockerfile.prod
+    container_name: erh-web-prod
+    restart: unless-stopped
+    ports:
+      - "80:80"
+    depends_on:
+      backend:
+        condition: service_healthy
+
+volumes:
+  sqlite_data:

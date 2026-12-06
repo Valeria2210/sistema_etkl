@@ -1,0 +1,50 @@
+name: elite-retail-hub
+
+x-backend-common: &backend-common
+  build: ./backend
+  env_file: .env
+  environment:
+    SQLITE_PATH: /app/data/db.sqlite3
+  volumes:
+    - ./backend:/app
+    - sqlite_data:/app/data
+
+services:
+  backend:
+    <<: *backend-common
+    container_name: erh-backend
+    environment:
+      SQLITE_PATH: /app/data/db.sqlite3
+      RUN_MIGRATIONS: "1"
+    ports:
+      - "127.0.0.1:8000:8000"
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://localhost:8000/api/health/')"]
+      interval: 10s
+      timeout: 5s
+      retries: 10
+      start_period: 20s
+
+  worker:
+    <<: *backend-common
+    container_name: erh-worker
+    command: ["python", "manage.py", "qcluster"]
+    depends_on:
+      backend:
+        condition: service_healthy
+
+  frontend:
+    build: ./frontend
+    container_name: erh-frontend
+    environment:
+      VITE_API_PROXY_TARGET: http://backend:8000
+    ports:
+      - "127.0.0.1:5173:5173"
+    volumes:
+      - ./frontend:/app
+      - /app/node_modules
+    depends_on:
+      - backend
+
+volumes:
+  sqlite_data:

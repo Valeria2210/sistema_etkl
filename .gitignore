@@ -1,0 +1,20 @@
+.env
+__pycache__/
+*.pyc
+backend/data/
+backend/staticfiles/
+backend/media/
+.pytest_cache/
+node_modules/
+frontend/dist/
+.vscode/
+.idea/
+
+# Datos personales y artefactos — no subir
+*.pem
+*.pdf
+datos.xlsx
+backend/data_import/
+plan_elite_retail_hub.md
+make_pdf.py
+Elite_Retail_Hub_documento.pdf
