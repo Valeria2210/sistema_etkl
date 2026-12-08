@@ -12,6 +12,7 @@ urlpatterns = [
     path("customers/stats/", views.customer_stats, name="customer-stats"),
     path("customers/<int:pk>/360/", desk.crm),
     path("stores/", desk.stores),
+    path("stores/<int:pk>/catalog/", desk.store_catalog),
     path("stores/<int:pk>/stock/", desk.stock),
     path("inventory/restock/", desk.restock),
     path("inventory/orders/", desk.orders),

@@ -60,7 +60,8 @@ def recommendations(customer, store):
         if p.pk in owned:
             continue
         ids = buyers[p.pk]
-        score = max((len(ids & buyers[o]) / sqrt(len(ids)*len(buyers[o])) for o in owned if ids), default=0)
+        score = max((len(ids & buyers[o]) / sqrt(len(ids) * len(buyers[o]))
+                     for o in owned if ids and buyers[o]), default=0)
         ranked.append((score, len(ids), p.price-p.cost, p))
     ranked.sort(key=lambda r: (-r[0], -r[1], r[3].pk))
     offer = max(ranked, key=lambda r: (0.01+r[0])*float(r[2]), default=None)

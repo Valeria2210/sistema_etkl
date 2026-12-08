@@ -15,7 +15,7 @@ from .intelligence import (aging, churn_reasons, dashboard, inventory, model_met
 from .language import intent, variants
 from .models import (
     AgentAction, Alert, AuditEvent, Campaign, Customer, Interaction, Movement,
-    ParkedCart, Replenishment, Sale, Segment, Stock, Store, Wallet,
+    ParkedCart, Product, Replenishment, Sale, SaleLine, Segment, Stock, Store, Wallet,
 )
 from .operations import (
     AUDIENCES, CHANNELS, TIERS, checkout, clear_cart, fraud_score, launch,
@@ -87,7 +87,34 @@ class ReturnInput(serializers.Serializer):
 @api_view(["GET"])
 @permission_classes([Team])
 def stores(request):
-    return Response(Store.objects.order_by("code").values("id", "name", "code", "city"))
+    rows = list(Store.objects.order_by("code").values("id", "name", "code", "city", "external_id", "region", "store_type"))
+    stock_counts = dict(Stock.objects.values_list("store_id").annotate(n=Count("id")))
+    sale_counts = dict(Sale.objects.values("store_id").annotate(n=Count("id")))
+    for r in rows:
+        r["stock_rows"] = stock_counts.get(r["id"], 0)
+        r["sales"] = sale_counts.get(r["id"], 0)
+        r["has_inventory"] = r["stock_rows"] > 0
+    return Response(rows)
+
+
+@api_view(["GET"])
+@permission_classes([Team])
+def store_catalog(request, pk):
+    """Catálogo disponible en una tienda: stock activo + histórico vendido ahí si no hay stock."""
+    store = get_object_or_404(Store, pk=pk)
+    has_stock = Stock.objects.filter(store=store, quantity__gt=0).exists()
+    if has_stock:
+        return Response({"mode": "stock", "rows": inventory(store)})
+    rows = list(SaleLine.objects.filter(sale__store=store, sale__external_id__startswith="oltp:")
+                .values("product_id").annotate(units=Sum("quantity"))
+                .order_by("-units").values_list("product_id", "units")[:200])
+    products = {p.pk: p for p in Product.objects.filter(pk__in=[r[0] for r in rows])}
+    return Response({
+        "mode": "historical",
+        "rows": [{"product": r[0], "name": p.name, "sku": p.sku, "price": p.price,
+                  "quantity": 0, "historical_units": r[1]}
+                 for r in rows if (p := products.get(r[0])) is not None],
+    })
 
 
 @api_view(["GET"])
