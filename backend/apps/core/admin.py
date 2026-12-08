@@ -3,7 +3,7 @@ from django.contrib import admin
 from .models import (
     Alert, AuditEvent, Campaign, Category, Customer, Delivery, Interaction,
     Movement, ParkedCart, Product, Replenishment, ReturnRequest, Review, Sale,
-    Segment, Stock, Store, Wallet,
+    Segment, Staff, Stock, Store, Supplier, Wallet,
 )
 
 
@@ -17,6 +17,20 @@ class CustomerAdmin(admin.ModelAdmin):
 
 
 admin.site.register([Store, Product, Category, Wallet, Interaction, Review, Alert, Segment, ParkedCart])
+
+
+@admin.register(Supplier)
+class SupplierAdmin(admin.ModelAdmin):
+    list_display = ("external_id", "company_name", "country", "payment_terms")
+    search_fields = ("company_name", "external_id")
+
+
+@admin.register(Staff)
+class StaffAdmin(admin.ModelAdmin):
+    list_display = ("external_id", "name", "job_title", "store", "is_full_time")
+    list_filter = ("job_title", "store")
+    search_fields = ("external_id", "name")
+    list_select_related = ("store",)
 
 
 class LedgerAdmin(admin.ModelAdmin):

@@ -45,12 +45,17 @@ def train():
 
 
 def recommendations(customer, store):
+    stocks = list(Stock.objects.filter(store=store, quantity__gt=0, product__active=True).select_related("product"))
+    if not stocks:
+        return {"products": [], "offer": None, "offer_reason": None}
+    owned = list(SaleLine.objects.filter(sale__customer=customer).values_list("product_id", flat=True).distinct())
+    relevant = {s.product_id for s in stocks} | set(owned)
     buyers = defaultdict(set)
-    for product, buyer in SaleLine.objects.values_list("product_id", "sale__customer_id").distinct():
+    for product, buyer in SaleLine.objects.filter(product_id__in=relevant).values_list(
+            "product_id", "sale__customer_id").distinct().iterator(chunk_size=2000):
         buyers[product].add(buyer)
-    owned = [p for p, ids in buyers.items() if customer.id in ids]
     ranked = []
-    for stock in Stock.objects.filter(store=store, quantity__gt=0, product__active=True).select_related("product"):
+    for stock in stocks:
         p = stock.product
         if p.pk in owned:
             continue
@@ -113,8 +118,13 @@ def dashboard(start, end, store=None):
                      key=lambda r: -r["total"])
     lines = SaleLine.objects.filter(sale__in=sales)
     categories = list(lines.values("product__category").annotate(total=Sum(F("quantity")*F("price"))).order_by("-total"))
-    agg = sales.aggregate(revenue=Sum("total", default=0), ticket=Avg("total", default=0), sales=Count("id"))
-    summary = {"total": agg["revenue"], "ticket": agg["ticket"], "sales": agg["sales"]}
+    agg = sales.aggregate(revenue=Sum("total", default=0), ticket=Avg("total", default=0), sales=Count("id"),
+                          estimated_sales=Count("id", filter=Q(catalog_priced=True)),
+                          estimated_total=Sum("total", filter=Q(catalog_priced=True), default=0))
+    note = ("Incluye importes estimados con precios de catálogo: el CSV histórico no contiene precios cobrados."
+            if agg["estimated_sales"] or prior.filter(catalog_priced=True).exists() else "")
+    summary = {"total": agg["revenue"], "ticket": agg["ticket"], "sales": agg["sales"],
+               "estimated_sales": agg["estimated_sales"], "estimated_total": agg["estimated_total"], "amount_note": note}
     return {**summary, "retention": round(100*repeat/customers.count(), 1) if customers.exists() else None,
             "stores": ranking, "categories": categories}
 
@@ -220,6 +230,7 @@ def model_metrics():
     from sklearn.linear_model import LogisticRegression
     from sklearn.pipeline import make_pipeline
     from sklearn.preprocessing import StandardScaler
+    from sklearn.model_selection import train_test_split
 
     now = timezone.now()
     cutoff = now - timedelta(days=60)
@@ -227,10 +238,10 @@ def model_metrics():
     returned = set(Sale.objects.filter(date__gte=cutoff).values_list("customer_id", flat=True))
     X, y = list(history.values()), [int(pk not in returned) for pk in history]
     churn_acc = None
-    if len(set(y)) == 2 and len(X) >= 50:
-        split = int(len(X) * 0.8)
-        clf = make_pipeline(StandardScaler(), LogisticRegression(random_state=42)).fit(X[:split], y[:split])
-        churn_acc = round(clf.score(X[split:], y[split:]) * 100, 1)
+    if len(set(y)) == 2 and min(Counter(y).values()) >= 2 and len(X) >= 50:
+        train_x, test_x, train_y, test_y = train_test_split(X, y, test_size=0.2, random_state=42, stratify=y)
+        clf = make_pipeline(StandardScaler(), LogisticRegression(random_state=42)).fit(train_x, train_y)
+        churn_acc = round(clf.score(test_x, test_y) * 100, 1)
     # Error de forecast: compara el pronóstico (media de 4 semanas) con la semana real más reciente por tienda.
     errors = []
     for store in Store.objects.all():

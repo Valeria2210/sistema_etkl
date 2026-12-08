@@ -29,7 +29,9 @@ function Card({ p }) {
     {p.next && <><progress aria-label="Progreso de nivel" max={p.next[0]} value={p.annual} className="mt-3 w-full"/>
       <p>{money(p.next[0]-p.annual)} para {p.next[1]}</p></>}</div><p>Reto mensual: {p.challenge}</p></Box>
     <Box title="Últimas compras"><Table headings={["Nº", "Fecha", "Tienda", "Total", "+ Puntos", "Canje"]} rows={p.sales.map(s =>
-      [s.id,date(s.date),s.store__name,money(s.total),s.earned,s.redeemed])}/></Box></>;
+      [s.external_id || s.id,date(s.date),s.store__name,`${money(s.total)}${s.catalog_priced ? " (estimado)" : ""}`,
+        s.catalog_priced ? "Sin dato" : s.earned,s.catalog_priced ? "Sin dato" : s.redeemed])}/>
+      {p.sales.some(s => s.catalog_priced) && <p>Los importes históricos se estiman con el catálogo; no suman puntos ni gasto para subir de nivel.</p>}</Box></>;
 }
 
 export function CustomerDetail() {
@@ -66,7 +68,8 @@ export function Analytics() {
     <select aria-label="Tienda" name="store"><option value="">Todas las tiendas</option>{stores.data?.map(s => <option key={s.id} value={s.id}>{s.name}</option>)}</select>
     <input aria-label="Pregunta" placeholder="¿Qué tienda está a la baja?" name="question" maxLength={250} value={question} onChange={e => setQuestion(e.target.value)}/><Mic onResult={t => {setQuestion(t); setParams(p => ({...p, question: t}));}}/><button>Consultar</button></form>
     {p?.answer && <p role="status">{p.answer}</p>}</Box><Status query={q}/>
-    {p && <><div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">{[["Ventas netas",money(p.total)],["Tickets",p.sales],["Ticket medio",money(p.ticket)],["Retención",p.retention == null?"Sin cohorte":`${p.retention} %`]].map(([k,v])=><Box key={k} title={k}><strong className="text-2xl">{v}</strong></Box>)}</div>
+    {p && <>{p.amount_note && <Box title="Importes históricos estimados"><p>{p.amount_note}</p></Box>}
+    <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">{[[p.estimated_sales ? "Ventas (con estimaciones)" : "Ventas netas",money(p.total)],["Tickets",p.sales],["Ticket medio",money(p.ticket)],["Retención",p.retention == null?"Sin cohorte":`${p.retention} %`]].map(([k,v])=><Box key={k} title={k}><strong className="text-2xl">{v}</strong></Box>)}</div>
     <Box title="Ventas por tienda"><ResponsiveContainer width="100%" height={200}><BarChart data={p.stores}><XAxis dataKey="name"/><YAxis/><Tooltip/><Bar dataKey="total" name="Venta neta" fill="#6366f1"/></BarChart></ResponsiveContainer>
     <Table headings={["Tienda","Actual","Anterior","Tendencia"]} rows={p.stores.map(s=>[s.name,money(s.total),money(s.previous),s.declining?"A la baja":"Sin caída"])}/></Box>
     <Box title="Ventas brutas por categoría"><Table headings={["Categoría","Importe"]} rows={p.categories.map(c=>[c.product__category,money(c.total)])}/></Box></>}

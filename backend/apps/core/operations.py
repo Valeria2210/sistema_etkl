@@ -20,7 +20,7 @@ AUDIENCES = ("En riesgo", "VIP", "Cumpleaños", "Cerca de Silver", "Cerca de niv
 
 
 def spent(customer, since, until):
-    return customer.sales.filter(date__range=(since, until)).aggregate(s=Sum("total"))["s"] or 0
+    return customer.sales.filter(date__range=(since, until), catalog_priced=False).aggregate(s=Sum("total"))["s"] or 0
 
 
 def fraud_score(customer, items, redeemed, cashier=None, date=None):
@@ -129,6 +129,8 @@ def checkout(*, customer, store, items, cashier=None, redeemed=0, date=None, cha
 
 
 def process_return(sale, reason, actor=None):
+    if sale.catalog_priced:
+        raise ValidationError("La venta histórica no tiene importe ni stock comprobados para una devolución automática.")
     if ReturnRequest.objects.filter(sale=sale).exists():
         raise ValidationError("La venta ya tiene una devolución registrada.")
     with transaction.atomic():

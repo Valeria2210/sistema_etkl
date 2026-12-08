@@ -48,12 +48,15 @@ def run_tool(name, params):
     if name == "resumen_ventas":
         return {"dias": (end - start).days + 1, "tienda": store.name if store else "todas",
                 "ventas_netas": report["total"], "tickets": report["sales"],
-                "ticket_medio": round(report["ticket"], 2), "retencion": report["retention"]}
+                "ticket_medio": round(report["ticket"], 2), "retencion": report["retention"],
+                "amount_note": report["amount_note"]}
     if name == "ranking_tiendas":
-        return [{"tienda": s["name"], "ventas": s["total"], "periodo_anterior": s["previous"]} for s in report["stores"]]
+        return [{"tienda": s["name"], "ventas": s["total"], "periodo_anterior": s["previous"],
+                 "amount_note": report["amount_note"]} for s in report["stores"]]
     if name == "tiendas_baja":
         low = [s for s in report["stores"] if s["declining"]]
-        return {"a_la_baja": [{"tienda": s["name"], "actual": s["total"], "anterior": s["previous"]} for s in low]}
+        return {"a_la_baja": [{"tienda": s["name"], "actual": s["total"], "anterior": s["previous"]} for s in low],
+                "amount_note": report["amount_note"]}
     if name == "clientes_riesgo":
         qs = Wallet.objects.filter(risk__isnull=False).select_related("customer").order_by("-risk")[:10]
         return {"total_en_riesgo": Wallet.objects.filter(risk__gte=0.65).count(),
@@ -88,7 +91,7 @@ def run_tool(name, params):
         return {"tendencia": "a la baja" if len(low) > len(report["stores"]) / 2 else "estable o al alza",
                 "tiendas_debiles": low, "productos_perdiendo_traccion": [a["name"] for a in aged],
                 "clientes_en_riesgo": Wallet.objects.filter(risk__gte=0.65).count(),
-                "ticket_medio": round(report["ticket"], 2)}
+                "ticket_medio": round(report["ticket"], 2), "amount_note": report["amount_note"]}
     if name == "propuestas":
         return list(AgentAction.objects.filter(status="pending").values("kind", "title")[:10])
     return {"ayuda": "Puedes preguntar por ventas, tiendas, inventario, clientes en riesgo, campañas, alertas, forecast o el estado del mercado."}
@@ -168,4 +171,8 @@ def _local_answer(tool, d):
 def ask(question):
     tool, params = parse(question)
     data = run_tool(tool, params) if tool != "otro" else run_tool("otro", {})
-    return {"answer": compose(question, tool, data), "tool": tool, "data": data}
+    answer = compose(question, tool, data)
+    notes = [row.get("amount_note") for row in (data if isinstance(data, list) else [data])]
+    if any(notes):
+        answer += " " + next(note for note in notes if note)
+    return {"answer": answer, "tool": tool, "data": data}

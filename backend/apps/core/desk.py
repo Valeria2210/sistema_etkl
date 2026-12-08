@@ -173,7 +173,8 @@ def profile(customer):
     return {"id": customer.pk, "name": customer.full_name, "tier": customer.loyalty_tier,
             "points": wallet.points if wallet else 0, "annual": annual, "next": next_tier,
             "challenge": "Completado" if wallet and wallet.challenge_month == timezone.localdate().strftime("%Y-%m") else "Gasta 300 este mes y gana 50 puntos",
-            "sales": list(customer.sales.order_by("-date").values("id", "date", "total", "earned", "redeemed", "store__name")[:25])}
+            "sales": list(customer.sales.order_by("-date").values("id", "date", "total", "earned", "redeemed",
+                                                                  "store__name", "catalog_priced", "external_id")[:25])}
 
 
 @api_view(["GET", "POST"])

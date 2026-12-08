@@ -58,24 +58,66 @@ class Customer(models.Model):
 
 
 class Store(models.Model):
+    external_id = models.PositiveIntegerField(unique=True, null=True, blank=True)
     code = models.SlugField(unique=True)
     name = models.CharField(max_length=100)
     city = models.CharField(max_length=100, blank=True)
     opening_hours = models.CharField(max_length=100, blank=True)
     area_m2 = models.PositiveIntegerField(default=0)
     daily_traffic = models.PositiveIntegerField(default=0)
+    store_type = models.CharField(max_length=40, blank=True)
+    region = models.CharField(max_length=100, blank=True)
+    manager_external_id = models.PositiveIntegerField(null=True, blank=True)
+    opening_year = models.PositiveIntegerField(null=True, blank=True)
+    square_footage = models.PositiveIntegerField(null=True, blank=True)
+
+    def __str__(self):
+        return self.name
+
+
+class Supplier(models.Model):
+    external_id = models.PositiveIntegerField(unique=True)
+    company_name = models.CharField(max_length=100)
+    contact_person = models.CharField(max_length=100)
+    contact_email = models.EmailField()
+    phone_number = models.CharField(max_length=40)
+    address = models.CharField(max_length=200)
+    city = models.CharField(max_length=100)
+    country = models.CharField(max_length=100)
+    credit_limit = models.DecimalField(max_digits=14, decimal_places=2)
+    payment_terms = models.CharField(max_length=80)
+
+    def __str__(self):
+        return self.company_name
+
+
+class Staff(models.Model):
+    external_id = models.PositiveIntegerField(unique=True)
+    name = models.CharField(max_length=100)
+    job_title = models.CharField(max_length=80)
+    store = models.ForeignKey(Store, on_delete=models.PROTECT)
+    hire_date = models.DateField()
+    is_full_time = models.BooleanField()
 
     def __str__(self):
         return self.name
 
 
 class Product(models.Model):
+    external_id = models.PositiveIntegerField(unique=True, null=True, blank=True)
     sku = models.SlugField(unique=True)
     name = models.CharField(max_length=100)
     category = models.CharField(max_length=80)
     price = models.DecimalField(max_digits=10, decimal_places=2, validators=[MinValueValidator(0.01)])
     cost = models.DecimalField(max_digits=10, decimal_places=2, validators=[MinValueValidator(0)])
     active = models.BooleanField(default=True)
+    category_record = models.ForeignKey("Category", null=True, blank=True, on_delete=models.PROTECT)
+    supplier = models.ForeignKey(Supplier, null=True, blank=True, on_delete=models.PROTECT)
+    weight_kg = models.DecimalField(max_digits=10, decimal_places=3, null=True, blank=True)
+    reorder_level = models.PositiveIntegerField(null=True, blank=True)
+    brand = models.CharField(max_length=100, blank=True)
+    color = models.CharField(max_length=80, blank=True)
+    material = models.CharField(max_length=80, blank=True)
 
     def __str__(self):
         return f"{self.sku} - {self.name}"
@@ -104,6 +146,11 @@ class Wallet(models.Model):
 
 
 class Sale(models.Model):
+    external_id = models.CharField(max_length=80, unique=True, null=True, blank=True)
+    source_digest = models.CharField(max_length=64, blank=True)
+    catalog_priced = models.BooleanField(default=False)
+    staff = models.ForeignKey(Staff, null=True, blank=True, on_delete=models.PROTECT)
+    payment_method = models.CharField(max_length=40, blank=True)
     customer = models.ForeignKey(Customer, on_delete=models.PROTECT, related_name="sales")
     store = models.ForeignKey(Store, on_delete=models.PROTECT)
     cashier = models.ForeignKey(settings.AUTH_USER_MODEL, null=True, on_delete=models.PROTECT)
@@ -183,7 +230,10 @@ class AuditEvent(models.Model):
 
 
 class Category(models.Model):
+    external_id = models.PositiveIntegerField(unique=True, null=True, blank=True)
     name = models.CharField(max_length=80, unique=True)
+    department = models.CharField(max_length=80, blank=True)
+    manager_name = models.CharField(max_length=100, blank=True)
 
     def __str__(self):
         return self.name
