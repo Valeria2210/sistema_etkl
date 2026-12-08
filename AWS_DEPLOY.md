@@ -58,11 +58,12 @@ docker tag elite-retail-hub-prod-backend elite-retail-hub-prod-worker
 docker compose -f docker-compose.prod.yml -f docker-compose.micro.yml up -d --no-build
 ```
 
-Usa ambos archivos también al ejecutar posteriores actualizaciones.
+Para HTTP usa ambos archivos; si HTTPS ya está configurado, añade siempre
+`-f docker-compose.https.yml` en las posteriores actualizaciones.
 El despliegue de `Elite 360 Solutions` está en `/home/ubuntu/elite360`,
 en la instancia `i-0cfdeb5a3fd31704a`, con IP pública `18.118.33.27`.
 Las contraseñas están únicamente en el `.env` del servidor.
-El acceso actual utiliza HTTP y `DJANGO_SECURE_COOKIES=False`.
+El acceso actual utiliza `https://18.118.33.27`, con cookies seguras.
 
 En una base nueva, importa primero el Excel y ejecuta después `seed_demo`,
 para que los identificadores de los clientes de demostración no coincidan
@@ -79,6 +80,56 @@ temporalmente al contenedor; no se incluye en Git ni en la imagen.
 
 - Dominio → Elastic IP o ALB con certificado ACM; o Caddy/Traefik delante de `web`.
 - Con HTTPS activo pon `DJANGO_SECURE_COOKIES=True` y `DJANGO_HSTS=True`.
+
+### HTTPS configurado para la instancia actual
+
+URL: **https://18.118.33.27/login**. nginx redirige HTTP a HTTPS y termina TLS
+con un certificado público de Let's Encrypt para esa IP, usando el perfil
+`shortlived`. Los certificados y sus claves privadas están únicamente en
+`/etc/letsencrypt` del servidor, fuera del proyecto y de Git.
+
+Para actualizar o reiniciar este despliegue:
+
+```bash
+cd /home/ubuntu/elite360
+docker compose -f docker-compose.prod.yml -f docker-compose.micro.yml -f docker-compose.https.yml up -d --build
+docker exec erh-web-prod nginx -s reload
+```
+
+La configuración del servidor incluye:
+
+```dotenv
+CORS_ALLOWED_ORIGINS=https://18.118.33.27
+CSRF_TRUSTED_ORIGINS=https://18.118.33.27
+DJANGO_SECURE_COOKIES=True
+DJANGO_HSTS=True
+```
+
+El servicio systemd `elite360-certbot.service` ejecuta
+`deploy/renew-certificate.sh`. El temporizador `elite360-certbot.timer` comprueba
+la renovación dos veces al día y nginx recarga el certificado después de una
+ejecución correcta. La validación HTTP-01 usa `/var/lib/letsencrypt`, montado en
+el contenedor web; mantener abiertos los puertos 80 y 443.
+
+```bash
+sudo systemctl list-timers elite360-certbot.timer
+sudo journalctl -u elite360-certbot.service --no-pager -n 30
+docker run --rm \
+  -v /etc/letsencrypt:/etc/letsencrypt \
+  -v /var/lib/letsencrypt:/var/www/certbot \
+  certbot/certbot:v5.4.0 renew --dry-run --no-random-sleep-on-renew
+```
+
+Este archivo Compose presupone que el certificado `elite360` ya existe.
+En una instalación nueva hay que emitirlo primero con Certbot 5.4 o superior
+(`certonly --webroot --webroot-path /var/www/certbot --ip-address <IP>
+--preferred-profile shortlived --cert-name elite360`) y servir el directorio
+de validación por HTTP antes de activar nginx con TLS.
+
+El certificado corresponde a `18.118.33.27`. Si cambia la IP pública, se debe
+emitir otro certificado y actualizar nginx y los orígenes permitidos.
+Para usar el dictado, abrir la URL HTTPS en un navegador compatible y permitir
+el micrófono; HTTPS no concede ese permiso automáticamente.
 
 ## Notas
 
