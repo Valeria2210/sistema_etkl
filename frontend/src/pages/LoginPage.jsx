@@ -29,7 +29,7 @@ export default function LoginPage() {
   return (
     <div className="flex min-h-screen items-center justify-center bg-gradient-to-br from-slate-900 to-indigo-900 px-4">
       <form onSubmit={onSubmit} className="w-full max-w-sm rounded-2xl bg-white p-8 shadow-xl">
-        <h1 className="text-2xl font-bold text-slate-900">Elite Retail Hub</h1>
+        <h1 className="text-2xl font-bold text-slate-900">Elite 360 Solutions</h1>
         <p className="mb-6 text-sm text-slate-500">Inicia sesión para continuar</p>
         <label className="mb-1 block text-sm text-slate-700">Usuario</label>
         <input

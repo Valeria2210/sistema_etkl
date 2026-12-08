@@ -13,7 +13,7 @@ export default function Layout() {
     <div className="flex min-h-screen flex-col md:flex-row">
       <aside className="shrink-0 bg-slate-900 text-slate-200 md:w-60">
         <div className="px-5 py-6">
-          <p className="text-lg font-bold text-white">Elite Retail Hub</p>
+          <p className="text-lg font-bold text-white">Elite 360 Solutions</p>
           <p className="text-xs text-slate-400">Plataforma unificada</p>
         </div>
         <nav className="flex flex-wrap gap-1 px-3 pb-3 md:block md:space-y-1">
