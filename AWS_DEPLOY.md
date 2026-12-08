@@ -42,6 +42,33 @@ El proyecto está preparado para producción con `docker-compose.prod.yml`:
 `docker compose -f docker-compose.prod.yml exec backend python manage.py import_customers /app/data_import/datos.xlsx`.
 La ruta debe existir dentro del contenedor (en prod el código va copiado en la imagen: añade `data_import/` al build o súbela al volumen).
 
+## Instancia de demostración con 1 GiB de RAM
+
+En una `t3.micro`, utiliza `docker-compose.micro.yml` junto con la configuración
+de producción. Limita Gunicorn a un proceso con dos hilos y django-q2 a un
+proceso de trabajo. También limita los hilos de las librerías numéricas.
+La instancia necesita memoria de intercambio; el despliegue del 8 de diciembre
+de 2026 utiliza 3 GiB de swap. Esta configuración está destinada a demostraciones
+con poca concurrencia.
+
+```bash
+docker compose -f docker-compose.prod.yml -f docker-compose.micro.yml build backend
+docker compose -f docker-compose.prod.yml -f docker-compose.micro.yml build web
+docker tag elite-retail-hub-prod-backend elite-retail-hub-prod-worker
+docker compose -f docker-compose.prod.yml -f docker-compose.micro.yml up -d --no-build
+```
+
+Usa ambos archivos también al ejecutar posteriores actualizaciones.
+El despliegue de `Elite 360 Solutions` está en `/home/ubuntu/elite360`,
+en la instancia `i-0cfdeb5a3fd31704a`, con IP pública `18.118.33.27`.
+Las contraseñas están únicamente en el `.env` del servidor.
+El acceso actual utiliza HTTP y `DJANGO_SECURE_COOKIES=False`.
+
+En una base nueva, importa primero el Excel y ejecuta después `seed_demo`,
+para que los identificadores de los clientes de demostración no coincidan
+con los del maestro importado. El Excel se transfiere por SSH y se copia
+temporalmente al contenedor; no se incluye en Git ni en la imagen.
+
 ## Opción B — Con RDS Postgres (recomendado si crece)
 
 1. RDS → PostgreSQL `db.t3.micro` (free tier), red pública o misma VPC.

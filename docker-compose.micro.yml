@@ -1,0 +1,25 @@
+# Usar junto con docker-compose.prod.yml en instancias de 1 GiB.
+services:
+  backend:
+    command: ["gunicorn", "config.wsgi:application", "--bind", "0.0.0.0:8000", "--workers", "1", "--threads", "2", "--timeout", "120"]
+    environment:
+      OPENBLAS_NUM_THREADS: "1"
+      OMP_NUM_THREADS: "1"
+      MKL_NUM_THREADS: "1"
+  worker:
+    command:
+      - python
+      - -c
+      - |
+        import os
+        os.environ.setdefault("DJANGO_SETTINGS_MODULE", "config.settings")
+        from django.conf import settings
+        settings.Q_CLUSTER["workers"] = 1
+        import django
+        django.setup()
+        from django.core.management import call_command
+        call_command("qcluster")
+    environment:
+      OPENBLAS_NUM_THREADS: "1"
+      OMP_NUM_THREADS: "1"
+      MKL_NUM_THREADS: "1"
